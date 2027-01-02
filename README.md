@@ -1,104 +1,58 @@
-# Time-Lapse Project
+# webcam-timelaps: time-lapse frames from an IP camera
 
-This is a home project to create time-lapse videos from various types of cameras, including IP cameras and USB cameras. The captured images are processed into videos using `ffmpeg`, and the resulting videos are sent to a specified Telegram chat.
+Takes a snapshot from a network camera every few seconds and uploads it to an FTP server, one folder per day. Turn a folder into a time-lapse video with one `ffmpeg` command.
 
-## Warning
+**По-русски:** программа для таймлапса с IP-камеры. Снимает кадр по таймеру и складывает снимки на FTP, по папке на день. Видео из папки собирает `ffmpeg`, команда ниже.
 
-Project in development, not for production!!!
+Written in Go. A home project, last touched in 2024 and not meant for production.
 
-## Features
+## Cameras
 
-- Capture images from IP cameras (Axis, D-Link) and USB cameras.
-- Save images to local storage or an FTP server.
-- Create directories and manage files in the storage.
-- Process images into videos using `ffmpeg`.
-- Send processed videos to a Telegram chat.
-- Configuration using `config.yaml` and `my_config.yaml`.
+| `cam.type` | Camera | How the frame is taken |
+|---|---|---|
+| `ipcam-axis` | Axis | over HTTP, with resolution and compression settings |
+| `ipcam-dlink` | D-Link | `http://<ip>/dms` |
+| `ipcam-android` | an Android phone running [IP Webcam](https://play.google.com/store/apps/details?id=com.pas.webcam) | `http://<ip>/photo.jpg` |
+| `usb` | USB webcam on Linux | `fswebcam`, see the limits below |
 
-## Requirements
+## Install
 
-- Go 1.16+
-- `fswebcam` (for capturing images from USB cameras on Linux)
-- `ffmpeg` (for processing images into videos)
-- Access to an IP camera or USB camera
-- Telegram bot token and chat ID
-
-## Installation
-
-1. Clone the repository:
-
-    ```sh
-    git clone https://github.com/your-username/time-lapse-project.git
-    cd time-lapse-project
-    ```
-
-2. Install required dependencies:
-
-    ```sh
-    sudo apt-get update
-    sudo apt-get install fswebcam ffmpeg
-    ```
-
-3. Build the project:
-
-    ```sh
-    go build -o timelapse cmd/time-lapse/main.go
-    ```
-
-## Configuration
-
-1. Copy the `config.yaml` to `my_config.yaml`:
-
-    ```sh
-    cp config.yaml my_config.yaml
-    ```
-
-2. Edit `my_config.yaml` with your configuration details.
-
-## Usage
-
-Run the application:
+You need Go 1.21 or newer and `wget`.
 
 ```sh
-./timelapse
+git clone https://github.com/niazlv/webcam-timelaps.git
+cd webcam-timelaps
+go build -o timelapse ./cmd/time-lapse
 ```
 
-The application will start capturing images based on the configuration and process them into a video daily, sending the result to the specified Telegram chat.
+## Configure
 
-## TODO List
+Copy the sample config and edit the copy:
 
-- [ ] Add support for additional camera types.
-- [ ] Improve error handling and logging.
-- [ ] Implement unit tests for all components.
-- [ ] Optimize the video processing pipeline.
-- [ ] Add support for cloud storage services.
-- [ ] Fix Usb camera support(usbcamera module not work corectly)
-- [ ] Add webdav support
-- [ ] Add smb support
-- [ ] fix Processing support with Storage interface
-  - because i'm using ffmpeg for make video from images, we need download images localy, for to do it. That's the problem. That there may not always be room or it may not always be possible. So we need to come up with a solution.
-- [ ] Sending videos to a Telegram chat.
-- [ ] Dockerize this app
+```sh
+cp config/config.yaml config/my_config.yaml
+```
 
-## Working Components
+Set the camera type and address, `delay` (seconds between frames), `storage.type: "ftp"` and the FTP login. Then run `./timelapse`.
 
-- Image capture from IP cameras (Axis, D-Link, [android-ipcam](https://play.google.com/store/apps/details?id=com.pas.webcam)) and USB cameras(manual mode).
-- Local and FTP storage support.
-- Directory creation and file management in storage.
-- Image processing into videos using `ffmpeg`.
+Frames are named `cam1_15-04-05.jpg` (the time of day) and go into a folder named after the date, `MM-DD-YYYY`.
+
+## Make the video
+
+Download a day's folder and run:
+
+```sh
+ffmpeg -framerate 25 -pattern_type glob -i '05-23-2024/cam1_*.jpg' -pix_fmt yuv420p timelapse.mp4
+```
+
+With a frame every 5 seconds, an hour of shooting becomes about 29 seconds of video.
+
+## Limits
+
+- `storage.type: "local"` works only for a USB webcam: it always calls `fswebcam` at 640x480 and writes to a path fixed in `cmd/time-lapse/main.go`. Change the path there before using it.
+- The daily video and sending it to Telegram are written but switched off in the code.
+- WebDAV and SMB storage are not connected yet.
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
-## Contributing
-
-Feel free to fork the repository and submit pull requests. For major changes, please open an issue first to discuss what you would like to change.
-
-## Contact
-
-For any questions or suggestions, please open an issue in the repository.
-
----
-
-Thank you for using the Time-Lapse Project! Enjoy creating your time-lapse videos.
+MIT, see [LICENSE](LICENSE). Issues and pull requests are welcome.
